@@ -1,80 +1,83 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
- 
+
 class StudentCrudPage extends StatefulWidget {
   const StudentCrudPage({super.key});
- 
+
   @override
   State<StudentCrudPage> createState() =>
       _StudentCrudPageState();
 }
- 
+
 class _StudentCrudPageState extends State<StudentCrudPage> {
   final formKey = GlobalKey<FormState>();
- 
+
   final nameController = TextEditingController();
   final courseController = TextEditingController();
- 
+
   late final CollectionReference<Map<String, dynamic>>
       students;
- 
+
   late final Stream<QuerySnapshot<Map<String, dynamic>>>
       studentStream;
- 
+
   String? editingId;
   bool saving = false;
   bool deleting = false;
- 
+
   @override
   void initState() {
     super.initState();
- 
-    final uid = FirebaseAuth.instance.currentUser!.uid;
- 
+
+    // AuthGate guarantees a signed-in user here, but
+    // guard against a null during hot reload.
+    final user = FirebaseAuth.instance.currentUser;
+    final uid = user?.uid ?? '_no_user_';
+
     students = FirebaseFirestore.instance
         .collection('users')
         .doc(uid)
         .collection('students');
- 
+
     studentStream = students.snapshots();
   }
- 
+
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
   }
- 
+
   void clearForm() {
     formKey.currentState?.reset();
     nameController.clear();
     courseController.clear();
- 
+
     setState(() {
       editingId = null;
     });
   }
- 
+
   // CREATE or UPDATE
   Future<void> saveStudent() async {
     if (saving || deleting) return;
- 
+
     if (!formKey.currentState!.validate()) {
       return;
     }
- 
+
     final data = {
       'name': nameController.text.trim(),
       'course': courseController.text.trim(),
     };
- 
+
     final id = editingId;
- 
+
     setState(() {
       saving = true;
     });
- 
+
     try {
       if (id == null) {
         // CREATE: generate a new document.
@@ -83,11 +86,11 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
         // UPDATE: modify the selected document.
         await students.doc(id).update(data);
       }
- 
+
       if (!mounted) return;
- 
+
       clearForm();
- 
+
       showMessage(
         id == null
             ? 'Student added successfully.'
@@ -95,7 +98,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
       );
     } on FirebaseException catch (error) {
       if (!mounted) return;
- 
+
       showMessage('Save failed: ${error.code}');
     } finally {
       if (mounted) {
@@ -105,30 +108,30 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
       }
     }
   }
- 
+
   void editStudent(
     QueryDocumentSnapshot<Map<String, dynamic>> document,
   ) {
     final data = document.data();
- 
+
     nameController.text = data['name'] as String;
     courseController.text = data['course'] as String;
- 
+
     setState(() {
       editingId = document.id;
     });
   }
- 
+
   // DELETE
   Future<void> deleteStudent(
     QueryDocumentSnapshot<Map<String, dynamic>> document,
   ) async {
     if (saving || deleting) return;
- 
+
     setState(() {
       deleting = true;
     });
- 
+
     try {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -155,21 +158,21 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
           );
         },
       );
- 
+
       if (!mounted || confirmed != true) return;
- 
+
       await students.doc(document.id).delete();
- 
+
       if (!mounted) return;
- 
+
       if (editingId == document.id) {
         clearForm();
       }
- 
+
       showMessage('Student deleted successfully.');
     } on FirebaseException catch (error) {
       if (!mounted) return;
- 
+
       showMessage('Delete failed: ${error.code}');
     } finally {
       if (mounted) {
@@ -179,32 +182,32 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
       }
     }
   }
- 
+
   String? validateText(String? value) {
     final text = value?.trim() ?? '';
- 
+
     if (text.isEmpty) {
       return 'This field is required.';
     }
- 
+
     if (text.length > 80) {
       return 'Use no more than 80 characters.';
     }
- 
+
     return null;
   }
- 
+
   @override
   void dispose() {
     nameController.dispose();
     courseController.dispose();
     super.dispose();
   }
- 
+
   @override
   Widget build(BuildContext context) {
     final busy = saving || deleting;
- 
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Student Records'),
@@ -222,7 +225,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
             ),
           ),
           const SizedBox(height: 16),
- 
+
           Form(
             key: formKey,
             child: Column(
@@ -240,7 +243,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
- 
+
                 TextFormField(
                   controller: courseController,
                   enabled: !busy,
@@ -252,7 +255,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
- 
+
                 ElevatedButton.icon(
                   onPressed: busy ? null : saveStudent,
                   icon: const Icon(Icons.save),
@@ -264,7 +267,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
                             : 'Update Student',
                   ),
                 ),
- 
+
                 if (editingId != null)
                   TextButton(
                     onPressed: busy ? null : clearForm,
@@ -273,7 +276,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
               ],
             ),
           ),
- 
+
           const SizedBox(height: 28),
           const Text(
             'Saved Students',
@@ -283,7 +286,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
             ),
           ),
           const SizedBox(height: 12),
- 
+
           // READ: display live Firestore documents.
           StreamBuilder<
               QuerySnapshot<Map<String, dynamic>>>(
@@ -295,25 +298,25 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
                   'Check your connection and database rules.',
                 );
               }
- 
+
               if (!snapshot.hasData) {
                 return const Center(
                   child: CircularProgressIndicator(),
                 );
               }
- 
+
               final documents = snapshot.data!.docs;
- 
+
               if (documents.isEmpty) {
                 return const Text(
                   'No student records yet.',
                 );
               }
- 
+
               return Column(
                 children: documents.map((document) {
                   final data = document.data();
- 
+
                   return Card(
                     key: ValueKey(document.id),
                     child: ListTile(

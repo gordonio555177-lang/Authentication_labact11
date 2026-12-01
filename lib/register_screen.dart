@@ -1,6 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
-import 'demo_auth.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -10,162 +10,235 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
-  
-  // Existing controllers
-  final usernameController = TextEditingController();
-  final passwordController = TextEditingController();
-  final confirmPasswordController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
 
-  // NEW Controllers
   final fullNameController = TextEditingController();
   final studentIdController = TextEditingController();
   final sectionController = TextEditingController();
   final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final confirmController = TextEditingController();
+
+  bool loading = false;
+  bool hidePassword = true;
+
+  Future<void> register() async {
+    if (loading || !formKey.currentState!.validate()) return;
+
+    setState(() {
+      loading = true;
+    });
+
+    try {
+      final credential =
+          await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+
+      final uid = credential.user!.uid;
+
+      // Save the extra profile info under the user's UID.
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .set({
+        'fullName': fullNameController.text.trim(),
+        'studentId': studentIdController.text.trim(),
+        'section': sectionController.text.trim(),
+        'email': emailController.text.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      // Registration signs the account in.
+      // Close Register to reveal AuthGate's MainScreen.
+      Navigator.of(context).pop();
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Registration failed: ${error.code}'),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to register. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          loading = false;
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
-    usernameController.dispose();
-    passwordController.dispose();
-    confirmPasswordController.dispose();
     fullNameController.dispose();
     studentIdController.dispose();
     sectionController.dispose();
     emailController.dispose();
+    passwordController.dispose();
+    confirmController.dispose();
     super.dispose();
-  }
-
-  void register() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    // Pass all data to DemoAuth
-    DemoAuth.register(
-      username: usernameController.text.trim(),
-      password: passwordController.text,
-      fullName: fullNameController.text.trim(),
-      studentId: studentIdController.text.trim(),
-      section: sectionController.text.trim(),
-      email: emailController.text.trim(),
-    );
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Registration successful! You can now log in.')),
-    );
-
-    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Register')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              // --- NEW FIELDS ---
-              TextFormField(
-                controller: fullNameController,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name',
-                  border: OutlineInputBorder(),
+    return PopScope(
+      canPop: !loading,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Register')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.person_add,
+                  size: 80,
+                  color: Colors.indigo,
                 ),
-                validator: (value) => (value == null || value.trim().isEmpty) 
-                    ? 'Enter your full name.' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: studentIdController,
-                decoration: const InputDecoration(
-                  labelText: 'Student ID',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 24),
+
+                TextFormField(
+                  controller: fullNameController,
+                  enabled: !loading,
+                  decoration: const InputDecoration(
+                    labelText: 'Full Name',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null ||
+                          value.trim().isEmpty)
+                      ? 'Enter your full name.'
+                      : null,
                 ),
-                validator: (value) => (value == null || value.trim().isEmpty) 
-                    ? 'Enter your student ID.' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: sectionController,
-                decoration: const InputDecoration(
-                  labelText: 'Course and Section',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: studentIdController,
+                  enabled: !loading,
+                  decoration: const InputDecoration(
+                    labelText: 'Student ID',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null ||
+                          value.trim().isEmpty)
+                      ? 'Enter your student ID.'
+                      : null,
                 ),
-                validator: (value) => (value == null || value.trim().isEmpty) 
-                    ? 'Enter your section.' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: sectionController,
+                  enabled: !loading,
+                  decoration: const InputDecoration(
+                    labelText: 'Course and Section',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null ||
+                          value.trim().isEmpty)
+                      ? 'Enter your course and section.'
+                      : null,
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Enter your email.';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Enter a valid email.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              
-              // --- EXISTING FIELDS ---
-              TextFormField(
-                controller: usernameController,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: emailController,
+                  enabled: !loading,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    if (email.isEmpty || !email.contains('@')) {
+                      return 'Enter a valid email address.';
+                    }
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  final text = value?.trim() ?? '';
-                  if (text.length < 3) return 'Username must be at least 3 characters.';
-                  if (text.toLowerCase() == 'admin') return 'The username "admin" is reserved.';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: passwordController,
+                  enabled: !loading,
+                  obscureText: hidePassword,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      onPressed: loading
+                          ? null
+                          : () {
+                              setState(() {
+                                hidePassword = !hidePassword;
+                              });
+                            },
+                      icon: Icon(
+                        hidePassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
+                      ),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value == null ||
+                        value.trim().isEmpty ||
+                        value.length < 6) {
+                      return 'Use at least 6 characters.';
+                    }
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  if (value == null || value.length < 6) {
-                    return 'Password must be at least 6 characters.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: confirmPasswordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirm Password',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: confirmController,
+                  enabled: !loading,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm Password',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Confirm your password.';
+                    }
+                    if (value != passwordController.text) {
+                      return 'Passwords do not match.';
+                    }
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  if (value != passwordController.text) {
-                    return 'Passwords do not match.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: register,
-                child: const Text('Register'),
-              ),
-            ],
+                const SizedBox(height: 24),
+
+                ElevatedButton(
+                  onPressed: loading ? null : register,
+                  child: Text(
+                    loading ? 'Creating account...' : 'Register',
+                  ),
+                ),
+
+                TextButton(
+                  onPressed: loading
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  child: const Text('Back to Login'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

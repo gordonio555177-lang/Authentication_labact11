@@ -1,7 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import 'demo_auth.dart';
-import 'main_screen.dart';
+import 'main_screen.dart'; // <-- ADDED IMPORT
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -12,36 +12,65 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final usernameController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  final emailController = TextEditingController();
   final passwordController = TextEditingController();
+
+  bool loading = false;
+  bool hidePassword = true;
+
+  Future<void> login() async {
+    if (loading || !formKey.currentState!.validate()) return;
+
+    setState(() {
+      loading = true;
+    });
+
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+
+      // 👇 TEMPORARY FORCE NAVIGATION TO BYPASS AUTHGATE 👇
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => MainScreen(user: FirebaseAuth.instance.currentUser!),
+        ),
+      );
+      // 👆 TEMPORARY FORCE NAVIGATION TO BYPASS AUTHGATE 👆
+
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Login failed: ${error.code}'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error: $error'), // Shows the exact error if it fails
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          loading = false;
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
-    usernameController.dispose();
+    emailController.dispose();
     passwordController.dispose();
     super.dispose();
-  }
-
-  void login() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    final isValid = DemoAuth.login(
-      usernameController.text.trim(),
-      passwordController.text,
-    );
-
-    if (isValid) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const MainScreen()),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid username or password.')),
-      );
-    }
   }
 
   @override
@@ -51,48 +80,81 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Form(
-          key: _formKey,
+          key: formKey,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.school, size: 80, color: Colors.indigo),
+              const Icon(
+                Icons.lock_person,
+                size: 80,
+                color: Colors.indigo,
+              ),
               const SizedBox(height: 24),
+
               TextFormField(
-                controller: usernameController,
+                controller: emailController,
+                enabled: !loading,
+                keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
-                  labelText: 'Username',
+                  labelText: 'Email',
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
-                        ? 'Enter your username.'
-                        : null,
+                validator: (value) {
+                  final email = value?.trim() ?? '';
+                  if (email.isEmpty || !email.contains('@')) {
+                    return 'Enter your email address.';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
+
               TextFormField(
                 controller: passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
+                enabled: !loading,
+                obscureText: hidePassword,
+                decoration: InputDecoration(
                   labelText: 'Password',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    onPressed: loading
+                        ? null
+                        : () {
+                            setState(() {
+                              hidePassword = !hidePassword;
+                            });
+                          },
+                    icon: Icon(
+                      hidePassword
+                          ? Icons.visibility
+                          : Icons.visibility_off,
+                    ),
+                  ),
                 ),
-                validator: (value) =>
-                    (value == null || value.isEmpty)
-                        ? 'Enter your password.'
-                        : null,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Enter your password.';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 24),
+
               ElevatedButton(
-                onPressed: login,
-                child: const Text('Login'),
+                onPressed: loading ? null : login,
+                child: Text(loading ? 'Logging in...' : 'Login'),
               ),
+
               TextButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const RegisterScreen(),
-                    ),
-                  );
-                },
+                onPressed: loading
+                    ? null
+                    : () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterScreen(),
+                          ),
+                        );
+                      },
                 child: const Text('Create an account'),
               ),
             ],
