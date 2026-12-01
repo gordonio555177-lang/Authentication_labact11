@@ -75,6 +75,31 @@ class _PostCardState extends State<PostCard> {
             ),
             const SizedBox(height: 12),
             Text(post.content),
+            
+            // --- NEW CODE: DISPLAY CLOUDINARY IMAGE IF IT EXISTS ---
+            if (post.imageUrl != null && post.imageUrl!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  post.imageUrl!,
+                  width: double.infinity,
+                  height: 250,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: Text(
+                        'Unable to load image from URL.',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+            // --------------------------------------------------------
+
             const SizedBox(height: 8),
             Row(
               children: [

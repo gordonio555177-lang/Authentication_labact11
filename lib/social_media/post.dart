@@ -13,6 +13,7 @@ class Post {
   int likes;
   bool liked;
   final List<Comment> comments;
+  final String? imageUrl; // <-- ADDED THIS LINE
 
   Post({
     required this.username,
@@ -20,6 +21,7 @@ class Post {
     this.likes = 0,
     this.liked = false,
     List<Comment>? comments,
+    this.imageUrl, // <-- ADDED THIS LINE
   }) : comments = comments ?? [];
 
   IconData get likeIcon => liked ? Icons.favorite : Icons.favorite_border;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'student_crud_page.dart'; // Added import
+import 'image_upload_page.dart';
+import 'student_crud_page.dart';
 
 class DashboardPage extends StatelessWidget {
   final String username;
@@ -11,7 +12,6 @@ class DashboardPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Dashboard')),
-      // Note: 'const' removed from ListView
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -31,7 +31,7 @@ class DashboardPage extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-          // Note: 'const' removed from Card
+          
           const Card(
             child: Column(
               children: [
@@ -58,7 +58,22 @@ class DashboardPage extends StatelessWidget {
             ),
           ),
           
-          // --- NEW BUTTON ADDED HERE ---
+          // --- NEW IMAGE UPLOAD BUTTON ---
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const ImageUploadPage(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.cloud_upload),
+            label: const Text('Upload Image'),
+          ),
+          // --------------------------------
+
+          // --- EXISTING STUDENT CRUD BUTTON ---
           const SizedBox(height: 20),
           ElevatedButton.icon(
             onPressed: () {

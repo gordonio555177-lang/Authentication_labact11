@@ -13,10 +13,12 @@ class CreatePostSheet extends StatefulWidget {
 
 class _CreatePostSheetState extends State<CreatePostSheet> {
   final contentController = TextEditingController();
+  final urlController = TextEditingController(); // <-- Added controller for Image URL
 
   @override
   void dispose() {
     contentController.dispose();
+    urlController.dispose(); // <-- Dispose the new controller
     super.dispose();
   }
 
@@ -39,12 +41,25 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: contentController,
-            maxLines: 4,
+            maxLines: 3,
             decoration: const InputDecoration(
               hintText: 'What is on your mind?',
               border: OutlineInputBorder(),
             ),
           ),
+          const SizedBox(height: 12),
+          
+          // --- NEW TEXT FIELD FOR IMAGE URL ---
+          TextField(
+            controller: urlController,
+            decoration: const InputDecoration(
+              hintText: 'Paste Image URL here (Optional)',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.image),
+            ),
+          ),
+          // ------------------------------------
+          
           const SizedBox(height: 16),
           Row(
             children: [
@@ -59,11 +74,16 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                 child: ElevatedButton(
                   onPressed: () {
                     final text = contentController.text.trim();
-                    if (text.isEmpty) return;
+                    final imageUrl = urlController.text.trim();
+
+                    // Allow posting if there is text OR an image URL
+                    if (text.isEmpty && imageUrl.isEmpty) return;
 
                     final newPost = Post(
                       username: widget.username,
                       content: text,
+                      // Pass the URL if it's not empty, otherwise pass null
+                      imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
                     );
                     Navigator.of(context).pop(newPost);
                   },

@@ -19,11 +19,14 @@ class _SocialMediaPageState extends State<SocialMediaPage> {
       username: 'admin',
       content: 'Welcome to the student social feed!',
       likes: 2,
+      // Optional: You can add a Cloudinary URL here to test the display!
+      imageUrl: null, 
     ),
     Post(
       username: 'student',
       content: 'Just finished my Flutter lab. 🚀',
       likes: 5,
+      imageUrl: null,
     ),
   ];
 
